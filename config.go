@@ -40,7 +40,8 @@ func loadConfig() (*Config, error) {
 		MaxHistory:    12,
 		AllowedChats:  map[int64]bool{},
 		AllowedUsers:  map[int64]bool{},
-		WebhookURL:    strings.TrimRight(os.Getenv("WEBHOOK_URL"), "/"),
+		// на Render адрес сервиса приходит сам в RENDER_EXTERNAL_URL
+		WebhookURL:    strings.TrimRight(envOr("WEBHOOK_URL", os.Getenv("RENDER_EXTERNAL_URL")), "/"),
 		WebhookSecret: os.Getenv("WEBHOOK_SECRET"),
 		Port:          os.Getenv("PORT"),
 	}

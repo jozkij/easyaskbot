@@ -54,7 +54,7 @@ go run .
 
 1. Запушить репозиторий на GitHub.
 2. Render -> New -> Blueprint -> выбрать репозиторий (подхватится `render.yaml`).
-3. Заполнить переменные: `TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY`, `ALLOWED_*`, а `WEBHOOK_URL` = адрес сервиса (`https://free-ai-tgbot-xxxx.onrender.com`).
+3. Заполнить переменные: `TELEGRAM_BOT_TOKEN`, `OPENROUTER_API_KEY`, `ALLOWED_*`. `WEBHOOK_URL` не нужен: Render сам передаёт адрес сервиса в `RENDER_EXTERNAL_URL`, и бот включает webhook.
 4. Бесплатный сервис засыпает через 15 минут без запросов. Первое сообщение после паузы будит его примерно за 30–60 секунд, дальше бот отвечает сразу. Из-за сна история диалога сбрасывается.
 
 ### Любой Docker-хостинг (Koyeb, Back4app и т.п.)
