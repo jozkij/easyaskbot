@@ -194,3 +194,12 @@ func (t *Telegram) SetMyCommands(ctx context.Context, cmds []BotCommand) error {
 func (t *Telegram) LeaveChat(ctx context.Context, chatID int64) error {
 	return t.call(ctx, "leaveChat", map[string]any{"chat_id": chatID}, nil)
 }
+
+// GetChatMemberStatus: creator, administrator, member, restricted, left, kicked.
+func (t *Telegram) GetChatMemberStatus(ctx context.Context, chatID, userID int64) (string, error) {
+	var r struct {
+		Status string `json:"status"`
+	}
+	err := t.call(ctx, "getChatMember", map[string]any{"chat_id": chatID, "user_id": userID}, &r)
+	return r.Status, err
+}

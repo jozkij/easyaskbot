@@ -28,10 +28,18 @@ type Bot struct {
 
 	mu       sync.Mutex
 	sessions map[int64]*session
+
+	groupsMu sync.Mutex
+	groups   map[int64]groupCheck // кэш: есть ли в группе кто-то из ALLOWED_USER_IDS
+}
+
+type groupCheck struct {
+	ok    bool
+	until time.Time
 }
 
 func NewBot(cfg *Config, tg *Telegram, or *OpenRouter, me *User) *Bot {
-	return &Bot{cfg: cfg, tg: tg, or: or, me: me, sessions: map[int64]*session{}}
+	return &Bot{cfg: cfg, tg: tg, or: or, me: me, sessions: map[int64]*session{}, groups: map[int64]groupCheck{}}
 }
 
 func (b *Bot) session(chatID int64) *session {
@@ -54,10 +62,49 @@ var botCommands = []BotCommand{
 	{Command: "help", Description: "Помощь"},
 }
 
-// allowed: бот приватный. Отвечаем, только если человек в ALLOWED_USER_IDS
-// или чат в ALLOWED_CHAT_IDS. Пустые списки = никому (кроме /id).
-func (b *Bot) allowed(m *Message) bool {
-	return (m.From != nil && b.cfg.AllowedUsers[m.From.ID]) || b.cfg.AllowedChats[m.Chat.ID]
+// allowed: бот приватный. Отвечаем, если:
+//   - автор в ALLOWED_USER_IDS, или
+//   - чат в ALLOWED_CHAT_IDS, или
+//   - это группа, в которой состоит кто-то из ALLOWED_USER_IDS (проверяется через Telegram API).
+//
+// Пустые списки = никому (кроме /id).
+func (b *Bot) allowed(ctx context.Context, m *Message) bool {
+	if (m.From != nil && b.cfg.AllowedUsers[m.From.ID]) || b.cfg.AllowedChats[m.Chat.ID] {
+		return true
+	}
+	if m.Chat.Type != "group" && m.Chat.Type != "supergroup" {
+		return false
+	}
+	return b.ownerInGroup(ctx, m.Chat.ID)
+}
+
+func (b *Bot) ownerInGroup(ctx context.Context, chatID int64) bool {
+	b.groupsMu.Lock()
+	c, ok := b.groups[chatID]
+	b.groupsMu.Unlock()
+	if ok && time.Now().Before(c.until) {
+		return c.ok
+	}
+
+	found := false
+	for uid := range b.cfg.AllowedUsers {
+		status, err := b.tg.GetChatMemberStatus(ctx, chatID, uid)
+		if err != nil {
+			continue
+		}
+		if status == "creator" || status == "administrator" || status == "member" || status == "restricted" {
+			found = true
+			break
+		}
+	}
+	ttl := 10 * time.Minute
+	if !found {
+		ttl = time.Minute // если тебя только что добавили — не ждать долго
+	}
+	b.groupsMu.Lock()
+	b.groups[chatID] = groupCheck{ok: found, until: time.Now().Add(ttl)}
+	b.groupsMu.Unlock()
+	return found
 }
 
 func (b *Bot) HandleUpdate(ctx context.Context, u Update) {
@@ -82,7 +129,7 @@ func (b *Bot) handleMessage(ctx context.Context, m *Message) {
 
 	// Бота добавил в группу посторонний — сразу выходим.
 	for _, nm := range m.NewChatMembers {
-		if nm.ID == b.me.ID && !b.allowed(m) {
+		if nm.ID == b.me.ID && !b.allowed(ctx, m) {
 			log.Printf("added to chat %d by stranger %d — leaving", m.Chat.ID, m.From.ID)
 			_ = b.tg.LeaveChat(ctx, m.Chat.ID)
 			return
@@ -102,11 +149,11 @@ func (b *Bot) handleMessage(ctx context.Context, m *Message) {
 		if !forMe {
 			return
 		}
-		if cmd == "id" || (cmd == "start" && !b.allowed(m)) {
+		if cmd == "id" || (cmd == "start" && !b.allowed(ctx, m)) {
 			b.cmdID(ctx, m)
 			return
 		}
-		if !b.allowed(m) {
+		if !b.allowed(ctx, m) {
 			b.rejectStranger(ctx, m, isGroup)
 			return
 		}
@@ -136,7 +183,7 @@ func (b *Bot) handleMessage(ctx context.Context, m *Message) {
 	if isGroup && !mentioned && !replyToBot {
 		return
 	}
-	if !b.allowed(m) {
+	if !b.allowed(ctx, m) {
 		b.rejectStranger(ctx, m, isGroup)
 		return
 	}
@@ -420,7 +467,7 @@ func (b *Bot) handleCallback(ctx context.Context, q *CallbackQuery) {
 		return
 	}
 	m := &Message{From: &q.From, Chat: q.Message.Chat}
-	if !b.allowed(m) {
+	if !b.allowed(ctx, m) {
 		_ = b.tg.AnswerCallback(ctx, q.ID, "Нет доступа")
 		return
 	}

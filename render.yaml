@@ -11,5 +11,3 @@ services:
         sync: false
       - key: ALLOWED_USER_IDS
         sync: false
-      - key: ALLOWED_CHAT_IDS
-        sync: false
