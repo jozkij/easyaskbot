@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#000"/>
+  <g transform="translate(0 -55)">
+  <!-- облачко чата -->
+  <path d="M292 270 H732 Q812 270 812 350 V600 Q812 680 732 680 H420 L320 770 L340 680 H292 Q212 680 212 600 V350 Q212 270 292 270 Z"
+        fill="none" stroke="#fff" stroke-width="30" stroke-linejoin="round"/>
+  <text x="512" y="545" text-anchor="middle" fill="#fff"
+        font-family="Futura" font-weight="bold" font-size="188" letter-spacing="4">EAZY</text>
+  <text x="522" y="880" text-anchor="middle" fill="#fff"
+        font-family="Futura" font-weight="bold" font-size="92" letter-spacing="22">ASK BOT</text>
+</g>
+</svg>
